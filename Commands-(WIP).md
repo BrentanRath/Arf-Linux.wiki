@@ -174,3 +174,5 @@ class CommandExecutor {
 ## Related Files
 [`server/commands.js`](https://github.com/booboojp/Arf-Linux/blob/main/server/commands.js)
 ***
+### Command Class
+The Command class is an abstract base class that defines the structure and lifecycle of a command. It is desinged to be called though external files though the `commandExecutor`. This is mea
