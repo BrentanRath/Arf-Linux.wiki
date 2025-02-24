@@ -1,1 +1,1 @@
-A project created by Hack Club students for Hack Club students. 
+A project created by Hack Clubers for Hack Clubers.
