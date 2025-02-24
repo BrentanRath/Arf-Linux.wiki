@@ -187,7 +187,7 @@ It is possible for a command to support both direct actions and interactive sess
 
 #### Example Concept:
 
-```
+```JavaScript
 async execute(params, req) {
 	if (params.length === 0) {
 		return await this.startInteractiveMode(req);
