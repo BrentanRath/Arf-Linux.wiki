@@ -15,6 +15,10 @@ The fifth the API Endpoint, which is an express route that is at (/api/command/)
 The sixth and final core step to the command engine is the Terminal, or if you can even call it that. It is a terminal like interface made with React that mocks a terminal with an input line, and rows above it to simulate lines of text in a normal Command Line Interface (CLI). It uses its own command system to send messages to the backends API Endpoint, which is how commands are executed. As well as this, it holds command history, interaction history, command errors and replies.
 
 ***
+# Command Creation Guide
+
+
+***
 
 # Command Registration and Executor.
 ## Overview
