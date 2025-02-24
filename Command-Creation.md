@@ -11,6 +11,12 @@ This document provides a comprehensive guide to our terminal-based web applicati
 - [Command Parameters and Validation](#command-parameters-and-validation)
 - [Advanced Use Cases](#advanced-use-cases)
 - [Examples](#examples)
+- [Error Handling and Debugging](#error-handling-and-debugging)
+- [Testing](#testing)
+- [Performance and Security Guidelines](#performance-and-security-guidelines)
+- [Troubleshooting](#troubleshooting)
+- [Advanced Examples and Extensions](#advanced-examples-and-extensions)
+- [Project Structure and Deployment](#project-structure-and-deployment)
 
 ## Overview
 
@@ -181,7 +187,7 @@ It is possible for a command to support both direct actions and interactive sess
 
 #### Example Concept:
 
-```JavaScript
+```
 async execute(params, req) {
 	if (params.length === 0) {
 		return await this.startInteractiveMode(req);
@@ -448,6 +454,46 @@ class InteractiveSetupCommand extends Command {
 
 module.exports = InteractiveSetupCommand;
 ```
+
+## Error Handling and Debugging
+
+- Always log errors with sufficient detail (error message, command name, parameters, and user context).
+- Implement robust try/catch blocks in commands to catch unexpected exceptions and ensure graceful recovery.
+- Log interactive session failures: include session state, step information, and input data to aid debugging.
+- Use external logging tools where possible to persist error logs and monitor system health.
+
+## Testing
+
+- Write unit tests for each command using frameworks such as Mocha or Jest.
+- Develop integration tests to simulate interactive command sessions, validating proper multi-step processing.
+- Use mocks/stubs for external dependencies (e.g. supabase, external APIs) to ensure deterministic tests.
+- Continuously run tests as part of your CI/CD pipeline to maintain reliability.
+
+## Performance and Security Guidelines
+
+- Sanitize all user inputs to prevent injection attacks and maintain data integrity.
+- Ensure authentication is robust; validate tokens thoroughly and handle refresh processes securely.
+- Implement rate limiting on command execution to mitigate abuse and ensure scalability.
+- Optimize command logic for performance by avoiding unnecessary computations and deep nesting.
+
+## Troubleshooting
+
+- Document common pitfalls such as incomplete interactive sessions, parameter mismatches, or timed-out interactions.
+- Provide step-by-step guidance on recovering from failed sessions (e.g. automatic cleanup and detailed error messages).
+- Encourage developers to reference error logs and testing outputs to trace and resolve issues.
+
+## Advanced Examples and Extensions
+
+- Explore extending the command system with command chaining, conditional branching, or dynamic command registration.
+- When integrating with external services, abstract authentication logic and use environment-based configurations.
+- Consider designing plugin modules to allow secure and testable dynamic extensions without server restarts.
+
+## Project Structure and Deployment
+
+- The project is divided into a `server` and a `client` component, each with specific roles.
+- Commands are dynamically loaded at server startup; changes must be tested and versioned appropriately.
+- Follow deployment best practices using Docker and Docker Compose. CI/CD pipelines should automate tests, linting, and deployments.
+- Refer to `docs/COMMIT_MESSAGE_GUIDELINES.md` and other docs for versioning and deployment strategies.
 
 ## Final Notes
 
