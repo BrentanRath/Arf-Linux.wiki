@@ -158,7 +158,7 @@ Some commands work as multi-action commands. For instance, the `YSWS` command su
 
 #### Sample Snippet:
 
-```JavaScript
+```
 async execute(params, req) {
 	const [action, ...rest] = params;
 	if (!action) return { success: false, result: `Action is required` };
@@ -454,6 +454,271 @@ class InteractiveSetupCommand extends Command {
 
 module.exports = InteractiveSetupCommand;
 ```
+
+### Complete Complex Interactive Command Example (Proof of Concept)
+
+Below is an updated example of a complex interactive command that demonstrates the full capabilities of the command system by combining multiple subcommands. This example now integrates both interactive and non-interactive modes with numerous advanced features:
+
+- **Type/Schema Validation:** Ensures parameters match expected types.
+- **Logging & Audit Trails:** Logs key command events for analytics and debugging.
+- **Enhanced Interactive Commands:** Supports additional actions such as `help`, `cancel`, and `reset` during a session.
+- **Execution Hooks:** Pre- and post-execution hooks allow external middleware or plugins to modify behavior.
+- **Dynamic Configuration & API Integration:** Reads configuration from the environment and can integrate with external APIs.
+- **Session Persistence & Recovery:** Demonstrates how interactive session data could be persisted and recovered.
+
+Use this as a proof of concept to explore all combined features of our command system.
+
+```JavaScript
+class SuperInteractiveCommand extends Command {
+	constructor() {
+		super({
+			name: `superinteractive`,
+			aliases: [`si`],
+			params: [],
+			description: `Complex interactive command with multiple subcommands and advanced features.`,
+			isInteractive: true,
+			interactionTimeout: 300000
+		});
+		// Load dynamic config from environment
+		this.dynamicConfig = process.env.SUPER_CMD_CONFIG || `default`;
+		this.auditTrail = [];
+		this.preHooks = [];
+		this.postHooks = [];
+	}
+
+	addPreHook(fn) {
+		this.preHooks.push(fn);
+	}
+
+	addPostHook(fn) {
+		this.postHooks.push(fn);
+	}
+
+	validateSchema(sub, data, schema) {
+		for (let key in schema) {
+			if (typeof data[key] !== schema[key]) return false;
+		}
+		return true;
+	}
+
+	persistSession() {
+		// Simulate persistence (e.g., store in a database or file)
+		console.log(`[Audit] Persisting session: ${JSON.stringify(this.interactiveState)}`);
+	}
+
+	recoverSession() {
+		// Simulate session recovery
+		console.log(`[Audit] Recovering session if available...`);
+	}
+
+	getNextPrompt() {
+		const state = this.interactiveState;
+		if (state && state.awaitingHelp) {
+			state.awaitingHelp = false;
+			return `Subcommands: create, update, delete, retrieve, archive. Type 'cancel' to abort or 'reset' to restart.`;
+		}
+		if (state.step === 0)
+			return `Select subcommand (create/update/delete/retrieve/archive): (type 'help' for options, 'cancel' to abort, 'reset' to restart)`;
+		const sub = state.data.subcommand;
+		if (sub === `create`) {
+			if (state.step === 1)
+				return `Enter title for creation:`;
+			if (state.step === 2)
+				return `Enter description for creation:`;
+		}
+		if (sub === `update`) {
+			if (state.step === 1)
+				return `Enter ID to update:`;
+			if (state.step === 2)
+				return `Enter new title (optional, press enter to skip):`;
+			if (state.step === 3)
+				return `Enter new description (optional, press enter to skip):`;
+		}
+		if (sub === `delete`) {
+			if (state.step === 1)
+				return `Enter ID to delete:`;
+		}
+		if (sub === `retrieve`) {
+			if (state.step === 1)
+				return `Enter ID to retrieve:`;
+		}
+		if (sub === `archive`) {
+			if (state.step === 1)
+				return `Enter ID to archive:`;
+			if (state.step === 2)
+				return `Confirm archive (yes/no):`;
+		}
+		return `Invalid state.`;
+	}
+
+	async handleInteractiveInput(input, req) {
+		if (!this.interactiveState) throw new Error(`Interactive session not started`);
+		const commandInput = input.trim().toLowerCase();
+
+		// Additional interactive actions
+		if (!commandInput || commandInput === `cancel`) {
+			this.interactiveState = null;
+			return { awaitingInput: false, result: `Interactive session cancelled.` };
+		}
+		if (commandInput === `reset`) {
+			this.interactiveState.step = 0;
+			this.interactiveState.data = {};
+			return { awaitingInput: true, prompt: this.getNextPrompt(), timeout: this.interactionTimeout };
+		}
+		if (commandInput === `help`) {
+			this.interactiveState.awaitingHelp = true;
+			return { awaitingInput: true, prompt: this.getNextPrompt(), timeout: this.interactionTimeout };
+		}
+
+		const state = this.interactiveState;
+		this.persistSession();
+		
+		if (state.step === 0) {
+			if (![`create`,`update`,`delete`,`retrieve`,`archive`].includes(commandInput))
+				return { awaitingInput: true, prompt: `Invalid subcommand. Options: create, update, delete, retrieve, archive.`, timeout: this.interactionTimeout };
+			state.data.subcommand = commandInput;
+			state.step++;
+			return { awaitingInput: true, prompt: this.getNextPrompt(), timeout: this.interactionTimeout };
+		}
+
+		if (state.data.subcommand === `create`) {
+			if (state.step === 1) {
+				state.data.title = input.trim();
+				state.step++;
+				return { awaitingInput: true, prompt: this.getNextPrompt(), timeout: this.interactionTimeout };
+			}
+			if (state.step === 2) {
+				state.data.description = input.trim();
+				console.log(`[Audit] Created item: ${state.data.title}`);
+				return { awaitingInput: false, result: `Created item: Title - ${state.data.title}, Description - ${state.data.description}` };
+			}
+		}
+
+		if (state.data.subcommand === `update`) {
+			if (state.step === 1) {
+				state.data.id = input.trim();
+				state.step++;
+				return { awaitingInput: true, prompt: this.getNextPrompt(), timeout: this.interactionTimeout };
+			}
+			if (state.step === 2) {
+				state.data.newTitle = input.trim();
+				state.step++;
+				return { awaitingInput: true, prompt: this.getNextPrompt(), timeout: this.interactionTimeout };
+			}
+			if (state.step === 3) {
+				state.data.newDescription = input.trim();
+				console.log(`[Audit] Updated item ID: ${state.data.id}`);
+				return { awaitingInput: false, result: `Updated item ${state.data.id} with Title - ${state.data.newTitle || 'unchanged'} and Description - ${state.data.newDescription || 'unchanged'}` };
+			}
+		}
+
+		if (state.data.subcommand === `delete`) {
+			if (state.step === 1) {
+				state.data.id = input.trim();
+				console.log(`[Audit] Deleted item ID: ${state.data.id}`);
+				return { awaitingInput: false, result: `Deleted item with ID ${state.data.id}` };
+			}
+		}
+
+		if (state.data.subcommand === `retrieve`) {
+			if (state.step === 1) {
+				state.data.id = input.trim();
+				console.log(`[Audit] Retrieved item ID: ${state.data.id}`);
+				return { awaitingInput: false, result: `Retrieved item details for ID ${state.data.id}` };
+			}
+		}
+
+		if (state.data.subcommand === `archive`) {
+			if (state.step === 1) {
+				state.data.id = input.trim();
+				state.step++;
+				return { awaitingInput: true, prompt: this.getNextPrompt(), timeout: this.interactionTimeout };
+			}
+			if (state.step === 2) {
+				const confirmation = input.trim().toLowerCase();
+				if (confirmation !== `yes`)
+					return { awaitingInput: false, result: `Archive cancelled.` };
+				console.log(`[Audit] Archived item ID: ${state.data.id}`);
+				return { awaitingInput: false, result: `Archived item with ID ${state.data.id}` };
+			}
+		}
+		return { awaitingInput: false, result: `Unexpected input.` };
+	}
+
+	async execute(params, req) {
+		for (let hook of this.preHooks) {
+			if (!hook(req, params)) return { success: false, result: `Pre-hook failed` };
+		}
+		console.log(`[Log] Command 'superinteractive' started with params: ${JSON.stringify(params)}`);
+
+		if (params.length > 0) {
+			const sub = params[0].toLowerCase();
+			if (sub === `create`) {
+				if (params.length !== 3) return { success: false, result: `Usage: superinteractive create <title> <description>` };
+				const data = { title: params[1], description: params[2] };
+				if (!this.validateSchema(`create`, data, { title: `string`, description: `string` }))
+					return { success: false, result: `Invalid parameter types for create` };
+				console.log(`[Audit] Non-interactive create: ${data.title}`);
+				return { success: true, result: `Created item: Title - ${data.title}, Description - ${data.description}` };
+			}
+			if (sub === `update`) {
+				if (params.length !== 4) return { success: false, result: `Usage: superinteractive update <id> <newTitle> <newDescription>` };
+				const data = { id: params[1], newTitle: params[2], newDescription: params[3] };
+				if (!this.validateSchema(`update`, data, { id: `string`, newTitle: `string`, newDescription: `string` }))
+					return { success: false, result: `Invalid parameter types for update` };
+				console.log(`[Audit] Non-interactive update: ID ${data.id}`);
+				return { success: true, result: `Updated item ${data.id} with Title - ${data.newTitle || 'unchanged'} and Description - ${data.newDescription || 'unchanged'}` };
+			}
+			if (sub === `delete`) {
+				if (params.length !== 2) return { success: false, result: `Usage: superinteractive delete <id>` };
+				const data = { id: params[1] };
+				if (!this.validateSchema(`delete`, data, { id: `string` }))
+					return { success: false, result: `Invalid parameter types for delete` };
+				console.log(`[Audit] Non-interactive delete: ID ${data.id}`);
+				return { success: true, result: `Deleted item with ID ${data.id}` };
+			}
+			if (sub === `retrieve`) {
+				if (params.length !== 2) return { success: false, result: `Usage: superinteractive retrieve <id>` };
+				const data = { id: params[1] };
+				if (!this.validateSchema(`retrieve`, data, { id: `string` }))
+					return { success: false, result: `Invalid parameter types for retrieve` };
+				console.log(`[Audit] Non-interactive retrieve: ID ${data.id}`);
+				return { success: true, result: `Retrieved item details for ID ${data.id}` };
+			}
+			if (sub === `archive`) {
+				if (params.length !== 3) return { success: false, result: `Usage: superinteractive archive <id> <yes/no>` };
+				const data = { id: params[1], confirmation: params[2] };
+				if (!this.validateSchema(`archive`, data, { id: `string`, confirmation: `string` }))
+					return { success: false, result: `Invalid parameter types for archive` };
+				if (data.confirmation.toLowerCase() !== `yes`)
+					return { success: false, result: `Archive cancelled.` };
+				console.log(`[Audit] Non-interactive archive: ID ${data.id}`);
+				return { success: true, result: `Archived item with ID ${data.id}` };
+			}
+			return { success: false, result: `Unknown subcommand: ${sub}` };
+		}
+		return await this.startInteractiveMode(req);
+	}
+
+	async startInteractiveMode(req) {
+		const result = await super.startInteractiveMode(req);
+		this.recoverSession();
+		return result;
+	}
+
+	async afterExecute(success) {
+		for (let hook of this.postHooks) {
+			hook(success);
+		}
+		console.log(`[Log] Command 'superinteractive' completed with success: ${success}`);
+		return true;
+	}
+}
+
+module.exports = SuperInteractiveCommand;
+```
+
+*This updated example combines interactive and non-interactive modes with comprehensive feature integration, serving as a full proof of concept for an advanced command system.*
 
 ## Error Handling and Debugging
 
