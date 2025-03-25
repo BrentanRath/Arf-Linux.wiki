@@ -95,4 +95,4 @@ CREATE POLICY "Update own YSWS"
     FOR UPDATE
     TO authenticated
     USING ((creator = auth.uid()))
-    WITH CHECK ((creator = auth.uid()));```
+    WITH CHECK ((creator = auth.uid()));
